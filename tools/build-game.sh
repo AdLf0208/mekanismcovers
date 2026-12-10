@@ -26,7 +26,7 @@ PARENT=$CAMPAIGN/ports/mekanism
 TOOLS=$CAMPAIGN/ports/tools
 ROOT=$CAMPAIGN/ports
 LAUNCHER_DIR=$ROOT/_shared/bin/launcher-0.2.92
-SDK_PIN=0a875da91dbb0fdcb7ba8c42c11341aa229af51a
+SDK_PIN=11cd4438f756aa5ed1fb90802dfde0cf7a9e38be
 MIXINS_PIN=e59da9094f0c2fdda6c627fe9eff22dec6a906f0
 PIN=${SDK_PIN:0:7}
 E2E_ROOT=${HORIZON_E2E_ROOT:-$HOME/.cache/horizon-e2e}
@@ -107,7 +107,7 @@ print_env() { # tag
     # launcher reuses the base's prepared 26.3 resources); look there before giving up.
     local control_res=$VERSIONS/$tag/.local/horizon-client/$RES_VERSION
     if [ ! -d "$control_res" ]; then
-        for control_res in "$VERSIONS/nightly-2026-11-20-$PIN/.local/horizon-client/$RES_VERSION" \
+        for control_res in "$VERSIONS/nightly-2026-12-06-$PIN/.local/horizon-client/$RES_VERSION" \
                            "/home/adlf/Desktop/horizon/.local/horizon-client/$RES_VERSION"; do
             [ -d "$control_res" ] && break
         done

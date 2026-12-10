@@ -1,7 +1,7 @@
 # Mekanism Covers for Horizon
 
 A port of **Mekanism Covers** 1.3-BETA+1.21 (MPL-2.0) to Horizon 26.3, as one flat SDK package
-(`api = "0.2"`, `mekanismcovers.hmod`, version **0.2.3**): content and code in the same file. It
+(`api = "0.2"`, `mekanismcovers.hmod`, version **0.2.5**): content and code in the same file. It
 **requires Mekanism** (`[dependencies] mekanism = ">=0.2.2"` in `horizon-mod.toml`), because the
 cover is worn by a Mekanism transmitter and its state lives in that transmitter's own saved data.
 
@@ -17,7 +17,7 @@ transmitter drops the cover beside its own loot.
 ## Shape
 
 ```text
-horizon-mod.toml   the only manifest: id, version 0.2.3, api 0.2, [dependencies] mekanism, [native] pins
+horizon-mod.toml   the only manifest: id, version 0.2.5, api 0.2, [dependencies] mekanism, [native] pins
 Cargo.toml         the crate, depending on the pinned SDK (fetched into .horizon/sdk)
 src/lib.rs         the one impl mod_api::Hooks + the two item Parts
 src/runtime.rs     the rules (which blocks a cover may sit on, attach/replace, the special recipe)
@@ -33,9 +33,13 @@ notes.md, FINDINGS.md, VALIDATION.md
 ## What is not here (and why)
 
 The **appearance** half — the cover drawn over the transmitter, the full-block collision shape, the
-cover's light and `getAppearance` for other mods — is `blocked(<symbol>)`: the pinned API has no
-per-position appearance, shape or light override for a block another package declares.
-`notes.md` lists each missing symbol and the parent-surface check that found it.
+cover's light and `getAppearance` for other mods — is `blocked(block_appearance)`: the pinned API
+has no per-position appearance, shape or light override for a block another package declares.
+Re-measured on 2026-12-10 at pin `11cd443` (819 hooks; the SDK's `surface.json` has no
+`get_appearance`, `block_appearance`, `visual_state`, `block_model` or `model_override`; the nearest
+render hooks are state-global or draw only the mod's own objects). `notes.md` lists each missing symbol and the
+parent-surface check that found it, and
+`ports/_shared/evidence/mekanismcovers/repin-11cd443/pin-recheck-11cd443.log` keeps the transcript.
 
 ## Commands
 

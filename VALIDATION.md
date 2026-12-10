@@ -1,4 +1,85 @@
-# VALIDATION — mekanismcovers 0.2.0 / 0.2.1 / 0.2.2 / 0.2.3
+# VALIDATION — mekanismcovers 0.2.0 / 0.2.1 / 0.2.2 / 0.2.3 / 0.2.4
+
+## 0.2.4 — the appearance family re-measured: still `blocked(block_appearance)` (2026-11-23)
+
+The next slice was the cover's appearance, the family table's
+`blocked(no-foreign-block-appearance)` row. The slice rule is a **re-check before code**; at pin
+**`0a875da91dbb0fdcb7ba8c42c11341aa229af51a`** + mixins
+**`e59da9094f0c2fdda6c627fe9eff22dec6a906f0`** the hook is still absent, so the measurement is the
+slice and the row keeps its symbol. Full transcript:
+`ports/_shared/evidence/mekanismcovers/pin-recheck-0.2.4.log`; the reasoning is in `notes.md` §0.2.4.
+
+| # | step | command | evidence | result |
+|---|---|---|---|---|
+| 1 | unit tests | `cargo test --offline` | `sdk-test.log` | **19 passed**, 0 failed (regenerated for 0.2.4) |
+| 2 | lints | `cargo clippy --offline --all-targets -- -D warnings` | `sdk-clippy.log` | 0 warnings, EXIT 0 |
+| 3 | format | `cargo fmt --all -- --check` | `sdk-fmt.log` | EXIT 0 |
+| 4 | build ×2 | `rm -f Cargo.lock && cargo horizon-mod build` twice, then strip the probe's `Cargo.lock` | `sdk-build.log` | **112,024 B**, SHA-256 `6aa32492d9ae90926ed68024b6d457dd087557d8833ab9675f771d6d6c0ad488`, `CMP-IDENTICAL`, 24 entries, no packed lock |
+| 5 | check | `cargo horizon-mod check mekanismcovers.hmod` | `sdk-check.log` | `mekanismcovers 0.2.4 (native-mod, …)`, `112024 bytes, SHA-256 6aa32492…ad488`, EXIT 0 |
+| 6 | fits, pin | `cargo horizon-mod fits mekanismcovers.hmod --build 0a875da` | `sdk-fits-pin.log` | `0a875da  made for`, EXIT 0 |
+| 7 | fits, other | `… --build 0b14f8a` | `sdk-fits-0b14f8a.log` | `0b14f8a  fits`, EXIT 0 |
+| 8 | package gate | `python3 ports/tools/verify-sdk-package.py mekanismcovers` | run output | **1/1** (9 checks) |
+| 9 | manifest deps | `python3 ports/tools/check-manifest-deps.py mekanismcovers` | run output | `ok declared=['mekanism']`, exit 0 |
+| 10 | data dialect | `python3 ports/tools/check_261_dialect.py mekanismcovers.hmod` | `sdk-dialect.log` | 2 recipe files, every one in the 26.3 dialect |
+| 11 | no behaviour change | `diff -r` vs 0.2.3's staged source | `no-behaviour-change-0.2.4.log` | `src/`, `data/`, `assets/`, `LICENSE`, `LICENSE-NOTICE.md`, `icon.png` IDENTICAL; only version strings + manifest description + `README.md` differ |
+| 12 | pair build | `tools/build-game.sh` | `pair-build-0.2.4.log` | `Compiling mekanism (1 of 2)` / `Compiling mekanismcovers (2 of 2)`, `native-0a875da-afe9dbf92b65` |
+| 13 | main leg | `tools/e2e.sh` (`CONTROL=0`), A–N | `mekanismcovers-e2e/e2e.log` | **PASS**, `EXIT:0` |
+| 14 | control | `CONTROL=1` | `mekanismcovers-e2e/e2e-control.log` | **PASS**, `EXIT:0` |
+| 15 | control counterfactual | `NEGATIVE=1 CONTROL=1` | `mekanismcovers-e2e/e2e-control-negative.log` | **FAIL**, `EXIT:1` (as required) |
+| 16 | selftest, replace | `SELFTEST=1 CONTROL=0` | `mekanismcovers-e2e/e2e-selftest.log` | **FAIL**, `EXIT:1` (as required) |
+| 17 | selftest, the fill refusal | `SELFTEST=refusal CONTROL=0` | `mekanismcovers-e2e/e2e-selftest-refusal.log` | **FAIL**, `EXIT:1` (as required) |
+| 18 | selftest, the click refusal | `SELFTEST=named CONTROL=0` | `mekanismcovers-e2e/e2e-selftest-named.log` | **FAIL**, `EXIT:1` (as required) |
+| 19 | e2e log gate | `python3 ports/tools/check-e2e-logs.py mekanismcovers-e2e --strict` | run output | `logs=6 ok=6 missing-exit=0 bad-exit=0` |
+
+The re-check, verbatim from the SDK (the full transcript is the evidence log):
+
+```
+$ cargo horizon-mod hooks appearance
+No hook of 0a875da matches `appearance`.
+EXIT:0
+
+$ cargo horizon-mod hooks light_emission
+hook:light_emission  (NeoForge: IBlockExtension.getLightEmission, IBlockStateExtension.getLightEmission)
+    The light the block `state` emits at `pos` in `dimension`
+EXIT:0
+
+surface.json: 6807415 characters (6807688 bytes on disk), 749 hooks
+  'appearance'           False
+  'get_appearance'       False
+  'block_appearance'     False
+  'block_model'          False
+  'model_override'       False
+  'visual_state'         False
+  'render_state'         False
+hooks whose id matches 'appearance': none
+```
+
+`cargo horizon-mod hooks shape` lists sixteen shape-related hooks; the only block-state one is
+`hook:update_shape`, whose doc says *"Answer only for your own blocks"* — so `shape` and `light` stay
+`blocked(no-foreign-block-shape)` / `blocked(no-foreign-dynamic-light)`. No renderer was written.
+
+Every step ran inside a `ports/tools/build-slot.sh` lease (`BUILD_LOCAL=1`, `CARGO_INCREMENTAL=0`,
+no `--target-dir`, no private `BUILD_SLOTS_DIR`), from the campaign root, at the pin above; the game
+legs set `E2E_TMP` to a disk-backed root (`/tmp` is a 7.5 GB tmpfs here). The pair build's launcher
+tag was pruned by a concurrent build before the legs, so they launched the exported
+`~/.cache/horizon-e2e/0a875da/mekanismcovers/` copy (`native-mods.json`: mekanism 0.2.9 +
+mekanismcovers 0.2.4); see `notes.md` §0.2.4.
+
+### Packaging (0.2.4)
+
+```
+mekanismcovers.hmod   112,024 bytes
+sha256                6aa32492d9ae90926ed68024b6d457dd087557d8833ab9675f771d6d6c0ad488
+entries               24 (horizon-mod.toml, Cargo.toml, LICENSE, LICENSE-NOTICE.md, README.md,
+                      3 src/*.rs, 6 assets/*, 7 data/*, icon.png, uses.json)
+declared version      0.2.4 (horizon-mod.toml == Cargo.toml == the registry record the orchestrator adds)
+Cargo.lock            not packed (the probe's file is stripped from each build)
+LICENSE               Mozilla Public License Version 2.0 — byte-identical to 0.2.3
+LICENSE-NOTICE.md     names D4rkness_King and https://github.com/lucaargolo/mekanism-covers — byte-identical
+```
+
+`src/`, `data/`, `assets/` and the icon are byte-identical to 0.2.3
+(`no-behaviour-change-0.2.4.log`): this version records a measurement, not a behaviour change.
 
 ## 0.2.3 — the click refuses a cover stack it would destroy (2026-11-23)
 

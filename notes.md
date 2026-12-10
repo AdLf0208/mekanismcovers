@@ -1,4 +1,4 @@
-# Mekanism Covers → Horizon — first port (0.2.0), required parent declared (0.2.1), fill refuses a lossy stack (0.2.2), the click refuses one too (0.2.3)
+# Mekanism Covers → Horizon — first port (0.2.0), required parent declared (0.2.1), fill refuses a lossy stack (0.2.2), the click refuses one too (0.2.3), the appearance family re-measured blocked (0.2.4)
 
 Port of **Mekanism Covers 1.3-BETA+1.21** (`dev.lucaargolo.mekanismcovers`, author D4rkness_King,
 **MPL-2.0**), the exact ATM10 jar `mekanismcovers-1.3-BETA+1.21.jar` (Modrinth
@@ -13,6 +13,229 @@ the same MPL-2.0 (`LICENSE`, `LICENSE-NOTICE.md`). Not on the upstream registry 
 version: a **first publication** (`dispatch-gate.py` exit 0).
 
 Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## 0.2.5 — re-cut to `11cd443`; the appearance family re-measured again: still `blocked(block_appearance)` (2026-12-10)
+
+**Why this version exists.** Re-cut at the campaign pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` +
+mixins `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` (mechanical `repin-port.sh --bump patch`) and the
+scheduled **re-check at the pin that moves** (§0.2.4 / Next slice below): measure first, implement
+only if the pin grew a per-position foreign-block appearance hook. It did not. No behaviour changed;
+the package bytes change only in the pin identity, the version string, the manifest/`README.md`
+description of the new measurement, `Cargo.toml`'s version and `tools/build-game.sh`'s `SDK_PIN`
+(now `11cd443…`). `src/`, `data/` and `assets/` are untouched.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+### The measurement at `11cd443` (819 hooks; verbatim transcript in `evidence/mekanismcovers/repin-11cd443/pin-recheck-11cd443.log`)
+
+Run from `ports/mekanismcovers` after the re-pin, so `.horizon/sdk/build` names `11cd4438f…`:
+
+```
+$ cargo horizon-mod hooks appearance
+No hook of 11cd443 matches `appearance`.
+EXIT:0
+```
+
+`cargo horizon-mod hooks shape` lists the same server-side state hooks as at `0a875da`
+(`update_shape` — *"Answer only for your own blocks"*, replace contract), plus one new entry,
+`vanilla_block_shapes`, whose doc scopes it to **vanilla** blocks — the cable is another package's
+block, so it cannot answer for `mekanism:basic_universal_cable` either.
+`cargo horizon-mod hooks light_emission` returns `light_emission`, whose doc still says it is asked
+only for a block that declares `dynamic_light: true` and *"parts on other blocks are never asked"*.
+
+The surface grep (7,586,512 characters, 819 hooks — up from 749 at `0a875da`):
+
+```
+'get_appearance'  False    'block_appearance'  False    'block_model'    False
+'getAppearance'   False    'model_override'    False    'visual_state'   False
+'getVisualState'  False    'render_state'      False    'state_for_rendering'  False
+hooks whose id matches 'appearance': none
+```
+
+The word `appearance` itself occurs only twice in docs, both about the local player's first-person
+arm (`minecraft:player#main` sprite/slim) — not a block hook. `api-source/` grep for
+`block_appearance|get_appearance|getAppearance` is empty. The nearest render members are unchanged
+in scope: `block_render_visibility` (state-global hide, *"depends on the state alone"*),
+`add_section_geometry` (client section meshes), `bake_model_loader` (the mod's own loaders) and
+`block_entity_submit` (the mod's **own** block-entity type). None chooses a block model per position
+for a foreign block, and none reads the cover state in the transmitter's saved data.
+
+**Result: `blocked(block_appearance)` stands**, with `blocked(no-foreign-block-shape)` and
+`blocked(no-foreign-dynamic-light)` as its siblings. No fake appearance was written: no generated
+tile, no client-side draw pretending to be the appearance call. The slice is the re-check plus the
+re-cut, re-proved in game below — exactly the outcome §0.2.4 prescribed for a still-absent surface,
+now at a pin whose package can actually be built (every `0a875da` SDK asset answers 404).
+
+Red-first record: the slice gate itself was red before the work — `check-slice.py mekanismcovers
+--strict` → `INCOMPLETE: manifest pin is 0a875da, not 11cd443` / `no evidence dir repin-11cd443/`
+(exit 1). There is no new runtime behaviour to unit-test red-first; the 19 existing tests are the
+regression suite and passed unchanged at the new pin.
+
+### The 0.2.5 ladder (all evidence in `evidence/mekanismcovers/repin-11cd443/`)
+
+| step | result |
+|---|---|
+| tests | `cargo test --offline` → **19 passed**, 0 failed (`sdk-test.log`; run remotely via `build-slot.sh`, `BUILD_LOCAL` unset) |
+| lints | clippy `--all-targets -D warnings` 0 warnings (`sdk-clippy.log`, remote); `cargo fmt -p mekanismcovers -- --check` clean (`sdk-fmt.log`, remote; `cargo fmt --all` additionally flags two SDK `build.rs` files under the remote 1.95 rustfmt — not this port's code) |
+| build ×2 | `cargo horizon-mod build` twice, byte-identical (`sdk-build.log`, remote); probe `Cargo.lock` stripped with `zip -d` as in 0.2.1–0.2.4 → **112,049 B**, SHA-256 `344e872d5f586d9dc2ef0247d98fa5dd8931e4ef0decb7cdfc6ba7ec7a7d121b`, 24 entries, no packed lock |
+| check | `mekanismcovers 0.2.5 (native-mod, format native-1/11cd4438f…/e59da90…, for 26.3)`, `112049 bytes, SHA-256 344e872d…21b`, EXIT 0 (`sdk-check.log`, remote) |
+| fits | `11cd443  made for`, EXIT 0 (`sdk-fits-pin.log`; run locally against `HORIZON_SDK_BASE=…/sdk/11cd443/channel` — the remote forwarder drops that env var and answers `no SDK release for a build starting 11cd443`, exit 2 there) |
+| manifest deps | `check-manifest-deps.py mekanismcovers` → `ok declared=['mekanism']`, exit 0 |
+| data dialect | `check_261_dialect.py` → 2 recipe files, every one in the 26.3 dialect (`sdk-dialect.log`) |
+| pair build | `tools/build-game.sh` (local slot, per its header) → `Compiling mekanism (1 of 2)` / `Compiling mekanismcovers (2 of 2)`, `native-11cd443-ace13663e5ec` (`pair-build-0.2.5.log`); parent is `mekanism` 0.2.20 at `11cd443` |
+| e2e default | **PASS**, `EXIT:0` — phases A–N plus the plain-build control (`e2e-default.log`; copied to `evidence/mekanismcovers-e2e/e2e.log`) |
+| e2e counterfactual | `SELFTEST=1` → **FAIL**, `EXIT:1` at phase E (`e2e-selftest.log`; copied to `evidence/mekanismcovers-e2e/e2e-selftest.log`) |
+
+The appearance screenshot pair from the old Next slice was **not** run: there is no appearance hook
+to draw with, so a screenshot could only re-prove the bare cable. That remains the first step of the
+next appearance slice once a pin ships the symbol.
+
+## 0.2.4 — the appearance family re-measured: still `blocked(block_appearance)` (2026-11-23)
+
+**Why this version exists.** The mechanical half has no workable gap left at this pin, so the next slice
+was the cover's **appearance** — the family table's `blocked(no-foreign-block-appearance)` row, with
+`shape`, `light` and `getAppearance` as its siblings. The slice rule is a **re-check before any
+code**: if the pin (or the parent port) has the hook, implement it; if not, the measurement *is* the
+slice and the row stays `blocked(<symbol>)`. It was re-checked at **`0a875da91dbb0fdcb7ba8c42c11341aa229af51a`**
++ mixins **`e59da9094f0c2fdda6c627fe9eff22dec6a906f0`** and the hook is still absent.
+
+Skills: superpowers/using-superpowers,writing-plans,verification-before-completion; BeautifulRust/rust-best-practices
+
+### The measurement (verbatim; full transcript in `evidence/mekanismcovers/pin-recheck-0.2.4.log`)
+
+Run from `ports/mekanismcovers`, whose `.horizon/sdk/sdk.json` names
+`build.commit = 0a875da91dbb0fdcb7ba8c42c11341aa229af51a`:
+
+```
+$ cargo horizon-mod hooks appearance
+No hook of 0a875da matches `appearance`.
+EXIT:0
+
+$ cargo horizon-mod hooks shape
+hook:rail_valid_shape  (NeoForge: IBaseRailBlockExtension.isValidRailShape)
+    Whether the rail `state` may take `shape` (`IBaseRailBlockExtension.isValidRailShape`),
+hook:update_shape  (NeoForge: none (vanilla BlockBehaviour.updateShape; NeoForge adds no event or extension for it))
+    An authoritative server is about to compute the state the block
+hook:blocks  (NeoForge: RegisterEvent)
+    Blocks this mod adds, declared in code rather than one file each
+hook:calculate_player_turn  (NeoForge: CalculatePlayerTurnEvent)
+    The mouse sensitivity and cinematic camera option a grabbed player's
+hook:camera_distance  (NeoForge: CalculateDetachedCameraDistanceEvent)
+    Final scaled third-person camera distance, before visual-shape collision clipping.
+hook:can_be_connected_to  (NeoForge: IBlockExtension.canBeConnectedTo)
+    On an authoritative server, whether the block `state` at `pos` lets the fence, wall, or
+hook:can_survive  (NeoForge: none (vanilla BlockBehaviour.canSurvive; NeoForge adds no event or extension for it))
+    On an authoritative server, `BlockState.canSurvive` for `state` at
+hook:can_sustain_plant  (NeoForge: IBlockExtension.canSustainPlant)
+    On an authoritative server, `IBlockExtension.canSustainPlant` for the soil `ground` at
+hook:connects_to  (NeoForge: none (vanilla FenceBlock.connectsTo / WallBlock.connectsTo / IronBarsBlock.attachsTo))
+    Whether a fence, wall, or iron bars or pane of yours connects a side:
+hook:ender_pearl_teleport  (NeoForge: EntityTeleportEvent.EnderPearl)
+    A server player's or mob's ender pearl is about to teleport its `owner`
+hook:on_block_state_change  (NeoForge: IBlockExtension.onBlockStateChange)
+    A write through `Level.setBlock` held and the block at `pos` changed from `old` to
+hook:portal_spawn  (NeoForge: BlockEvent.PortalSpawnEvent)
+    A fire placed at `pos` (`state`) found an empty obsidian frame, `shape`,
+hook:rail_direction  (NeoForge: IBaseRailBlockExtension.getRailDirection)
+    The track the rail `state` at `pos` lays for `cart`
+hook:recipe_book_categories  (NeoForge: none (RegisterRecipeBookSearchCategoriesEvent registers search groups only, not a recipe type's categories))
+    Supply categories and vanilla-shaped displays for custom recipe types.
+hook:should_redstone_wire_connect_to  (NeoForge: none (vanilla BlockBehaviour.shouldRedstoneWireConnectTo; NeoForge adds no event or extension for it))
+    `BlockBehaviour.shouldRedstoneWireConnectTo`: set `connected` to say
+EXIT:0
+
+$ cargo horizon-mod hooks light_emission
+hook:light_emission  (NeoForge: IBlockExtension.getLightEmission, IBlockStateExtension.getLightEmission)
+    The light the block `state` emits at `pos` in `dimension`
+EXIT:0
+```
+
+The surface itself, by grep rather than by memory (`surface.json` is 6,807,688 B / 749 hooks):
+
+```
+surface.json: 6807415 characters (6807688 bytes on disk), 749 hooks
+family terms in the whole file:
+  'appearance'           False
+  'get_appearance'       False
+  'getAppearance'        False
+  'block_appearance'     False
+  'block_model'          False
+  'model_override'       False
+  'visual_state'         False
+  'getVisualState'       False
+  'render_state'         False
+  'state_for_rendering'  False
+hooks whose id matches 'appearance': none
+```
+
+The nearest render members are **not** the family: none of them chooses a block model per position,
+and none reads the cover state the transmitter's saved data holds.
+
+| hook | scope / side | why it cannot draw the cover on the parent's cable |
+|---|---|---|
+| `block_render_visibility` | block/**state**, client | *"The answer depends on the state alone"* — it can only **hide** a state globally; it cannot substitute a block's model at one position, and hiding every `mekanism:basic_universal_cable` state would hide the bare cables too |
+| `add_section_geometry` | client | extra quads in a chunk section's mesh — a **client-side draw** (and on mesher worker threads), not a block-appearance override; the reviewer's row waits for the appearance call, not a renderer |
+| `block_entity_submit` | block entity, key = **block** | draws the mod's **own** block entity type; the cable's type is the parent package's and this package cannot declare its renderer |
+| `bake_model_loader` | client | bakes models for a loader **the mod registered** (its own assets), once per resource load — no per-position choice |
+| `update_shape` | block/state, server | *"Answer only for your own blocks"* — the `shape` sibling is still `blocked(no-foreign-block-shape)` |
+| `light_emission` | block/state, both | asked only for a block whose row declares `dynamic_light: true`, and *"parts on other blocks are never asked"*; `ports/mekanism/data/mekanism/horizon/block/basic_universal_cable.json` declares none — `blocked(no-foreign-dynamic-light)` stands |
+
+**Result: `blocked(block_appearance)`.** The family table's row keeps its name
+(`blocked(no-foreign-block-appearance)`); the missing call is a `block_appearance` /
+`get_appearance`-shaped hook that answers for a block another package declares, which the pin does
+not have. No renderer and no texture hack was written: a client-side draw would not be the API the
+reviewer's row is waiting for, and it could not read the cover state the server stores.
+
+This slice therefore changes **no behaviour**. The package differs from 0.2.3 in the version string,
+the manifest's own description of the re-measurement, `README.md` and this file; the Rust and the
+carried data are byte-identical to 0.2.3's staged source, which `diff -r` records in
+`no-behaviour-change-0.2.4.log` (`libmekanismcovers.so` differs only because the crate version is
+compiled in, as it was on every previous version bump). Per AGENTS.md *"An evidence-only slice is
+not a version"* the orchestrator decides whether a 0.2.4 record is worth appending; the port keeps the
+delivered bytes either way.
+
+### The 0.2.4 ladder
+
+| step | result |
+|---|---|
+| tests | `cargo test --offline` → **19 passed**, 0 failed (`sdk-test.log`, regenerated for 0.2.4) |
+| lints | clippy 0 warnings, `cargo fmt --all -- --check` clean (`sdk-clippy.log`, `sdk-fmt.log`) |
+| build ×2 | **112,024 B**, SHA-256 `6aa32492d9ae90926ed68024b6d457dd087557d8833ab9675f771d6d6c0ad488`, `cmp` identical, 24 entries, no packed lock (`sdk-build.log`) |
+| check | `mekanismcovers 0.2.4 (native-mod, format native-1/0a875da…/e59da90…, for 26.3)`, `112024 bytes, SHA-256 6aa32492…ad488`, **EXIT 0** (`sdk-check.log`) |
+| fits, pin | `0a875da  made for`, EXIT 0 (`sdk-fits-pin.log`) |
+| fits, other | `0b14f8a  fits`, EXIT 0 (`sdk-fits-0b14f8a.log`) |
+| package gate | `verify-sdk-package.py mekanismcovers` → **1/1** (9 checks: package, runtime byte-identical, every packed file the tree's bytes, no packed lock, 19 tests, clippy, check, fits, skills) |
+| manifest deps | `check-manifest-deps.py mekanismcovers` → `ok declared=['mekanism']`, exit 0 |
+| absence proof | unchanged `[dependencies] mekanism >= 0.2.2` table; `dep-absent.log` (0.2.2) still quotes the resolver's refusal |
+| data dialect | `check_261_dialect.py` → 2 recipe files, every one in the 26.3 dialect (`sdk-dialect.log`) |
+| pair build | `tools/build-game.sh` → `Compiling mekanism (1 of 2)` / `Compiling mekanismcovers (2 of 2)`, `native-0a875da-afe9dbf92b65` (`pair-build-0.2.4.log`) |
+| no behaviour change | `diff -r` against 0.2.3's staged source: `src/`, `data/`, `assets/`, `LICENSE`, `LICENSE-NOTICE.md`, `icon.png` **IDENTICAL**; only the version strings, the manifest description and `README.md` differ (`no-behaviour-change-0.2.4.log`) |
+| e2e logs | `check-e2e-logs.py mekanismcovers-e2e --strict` → `logs=6 ok=6 missing-exit=0 bad-exit=0` |
+
+The six legs (unchanged A–N scenario, against the 0.2.4 pair):
+
+| leg | log | result |
+|---|---|---|
+| main | `e2e.log` | **PASS**, `EXIT:0` (A–N) |
+| control (plain build) | `e2e-control.log` | **PASS**, `EXIT:0` |
+| control counterfactual | `e2e-control-negative.log` | **FAIL**, `EXIT:1` |
+| selftest (replace) | `e2e-selftest.log` | **FAIL**, `EXIT:1` |
+| selftest (the fill refusal) | `e2e-selftest-refusal.log` | **FAIL**, `EXIT:1` |
+| selftest (the click refusal) | `e2e-selftest-named.log` | **FAIL**, `EXIT:1` |
+
+**Harness note (new).** The pair build's launcher tag `native-0a875da-afe9dbf92b65` was pruned from the
+shared `~/.cache/horizon-e2e/root/data/horizon-launcher/versions` by a concurrent agent's
+`native-build` between the build and the legs, so `tools/build-game.sh --env` (which re-finds the
+newest tag) answered `no paired game installed`. Every leg launched the **exported** copy
+`~/.cache/horizon-e2e/0a875da/mekanismcovers/` instead, which `export_version` had already written
+(hard links; `native-mods.json` lists `mekanism` 0.2.9 + `mekanismcovers` 0.2.4, `libmekanismcovers.so`
+SHA-256 `b1e2d01a…f081`). The logs therefore test the delivered source; the tag name is only the
+launcher's bookkeeping.
+
+The probe-generated `Cargo.lock` is stripped from each build with `zip -q -d … Cargo.lock`; both
+stripped archives are byte-identical and the gate's "no packed Cargo.lock" check is green. The
+manifest declares a *mod* dependency, not a crates.io one, so nothing needs the lock. `LICENSE` and
+`LICENSE-NOTICE.md` are byte-identical to 0.2.3 and still packed.
 
 ## 0.2.3 — the same rule on the click path (2026-11-23)
 
@@ -397,7 +620,7 @@ mod's name. `tested` names the e2e phase in `tools/e2e.sh` that exercises it.
 | creative tab entry | `BuildCreativeModeTabContentsEvent` → Building Blocks | own creative tab `mekanismcovers:covers` | registered (a tab is not a behaviour; the items are given directly in e2e A) |
 | Jade plugin (`CoverComponentProvider`) | client info panel | **not ported** — Jade is a client-info mod the campaign has not ported; nothing to attach to |
 | config (`disableAdvancedCoverRendering`, `enableShaderCompatibleRendering`) | renderer switches | **not ported** — both switch a renderer this pin cannot draw (see the gap below) |
-| **cover rendering** (block model over the transmitter, translucency, CTM, Sodium/Embeddium, shader path) | 8 client mixins + `ShaderCoverRendering` | **blocked(no-foreign-block-appearance)** — see the parent-surface table |
+| **cover rendering** (block model over the transmitter, translucency, CTM, Sodium/Embeddium, shader path) | 8 client mixins + `ShaderCoverRendering` | **blocked(no-foreign-block-appearance)** — the missing call is a `block_appearance`/`get_appearance` hook; re-measured at `0a875da` on 2026-11-23 and again at `11cd443` on 2026-12-10, still absent (§0.2.5) |
 | **full-block collision shape** while covered | `BlockTransmitterMixin.getRealShape` → `Shapes.block()` | **blocked(no-foreign-block-shape)** — `update_shape` is a *replace* hook that answers only for the mod's own blocks; a Part cannot be attached to another package's block |
 | **the cover's light** (`dynamic_light`, `AuxiliaryLightManager`) | `BlockTransmitterMixin.getLightEmission` | **blocked(no-foreign-dynamic-light)** — `light_emission` is asked only for a block the package declares with `dynamic_light: true` |
 | **appearance for other mods** (`getAppearance` → the cover state) | `BlockTransmitterMixin.getAppearance` | **blocked(no-get-appearance-hook)** — the pin has no `getAppearance` counterpart |
@@ -416,7 +639,7 @@ written:
 | the transmitter's tick **keeps** a foreign key in its compound | **yes**: the cable's Part reads the whole compound and writes it back | `ports/mekanism/src/support.rs:368` (`Tag::Compound(event.entity.nbt.clone())`), `write_state`, e2e D's 40-tick re-read |
 | `MekanismItems.CONFIGURATOR` (the wrench) + `MekanismUtils.canUseAsWrench` | **no** — the parent port does not ship the Configurator (its manifest says so) | `ports/mekanism/horizon-mod.toml` description ("Not ported: … the Configurator"); `grep -rn configurator ports/mekanism/src` → nothing |
 | `IStateFluidLoggable` / `BlockStateHelper.FLUID_LOGGED` | **no** — the cable declares no fluid-logged property | `ports/mekanism/data/mekanism/horizon/block/basic_universal_cable.json` (template + hardness + shapes only) |
-| `TileEntityTransmitter.getModelData`, `COVER_STATE` model property | **no** — no model-data hook, no per-position model override for a foreign block | `surface.json` has no `getAppearance`/model-data hook; `bake_model_loader`/`block_render_visibility` are state-global |
+| `TileEntityTransmitter.getModelData`, `COVER_STATE` model property | **no** — no model-data hook, no per-position model override for a foreign block | `surface.json` has no `getAppearance`/model-data hook (re-measured 2026-11-23 at `0a875da`: `appearance`, `get_appearance`, `block_appearance`, `block_model`, `model_override`, `visual_state` all absent; §0.2.4); `bake_model_loader`/`block_render_visibility` are state-global |
 | **all other transmitter families** (pipes, tubes, thermodynamic conductors, 21 tiers) | **no** — the parent port ships one cable | `ports/mekanism` registers one transmitter block |
 
 The **core mechanic binds to a surface that exists** (the cable's block entity and its saved
@@ -530,7 +753,9 @@ Craft covers, fill one with stone/glass/any full block, right-click a Mekanism c
 *carries* that cover (visible in `/data get block`), replace it, strip it with sneak + empty cover,
 and break the cable to get the cover back. A stack a cover cannot keep — a named block in the fill,
 a named cover on the cable — is refused with the stack untouched (0.2.2/0.2.3). **Nothing draws the
-cover yet** — that is the one blocked family, and the report says so rather than pretending.
+cover yet** — that is the one blocked family, and the report says so rather than pretending;
+re-checked at `0a875da` on 2026-11-23 and at `11cd443` on 2026-12-10, the pin has no
+`block_appearance`/`get_appearance` hook.
 
 ## Verification — the 0.2.0 first port (evidence in `ports/_shared/evidence/mekanismcovers/`; 0.2.1–0.2.3 above)
 
@@ -589,30 +814,30 @@ cover yet** — that is the one blocked family, and the report says so rather th
 
 ## Next slice
 
-The mechanical half has no workable gap left at this pin; the next family is the **appearance
-half**, whose gap lines are the four `blocked(…)` rows in the family table.
+The mechanical and content families have no workable gap left at this pin; the appearance family was
+re-checked at `0a875da` on 2026-11-23 and again at `11cd443` on 2026-12-10 and is still
+`blocked(block_appearance)` (§0.2.5), so there is nothing to implement in this mod until the pin (or
+the parent port) grows the symbol. The next slice is therefore a **re-check at the next pin that
+moves**, not new code — the campaign's rule for every `blocked(<why>)` row ("a pin delta is often
+exactly the missing hook"). The parent surface to re-grep first is the same one: a per-position
+appearance/model hook answering for `mekanism:basic_universal_cable` (or a parent-port surface that
+publishes the cover's worn block state for rendering).
 
-**Slice: the cover's appearance, when the pin (or the parent port) offers the hook.** The gap is
-`blocked(no-foreign-block-appearance)` — `Horizon`'s surface has no per-position
-`block_appearance`/`get_appearance` (or model override) for a block another package declares, so
-the cover can be stored but not drawn. Upstream's `BlockTransmitterMixin.getAppearance` + the eight
-client mixins are the shape to rebuild. It fits the **`machines` tier** because the cover *is* the
-block's appearance for a transmitter the parent port owns; nothing else in the mod is left.
+**Slice: `block_appearance` for the cover, at the first pin that ships it.** The gap line is the
+family table's `blocked(no-foreign-block-appearance)` row (`blocked(no-foreign-block-shape)` and
+`blocked(no-foreign-dynamic-light)` are its siblings and were re-measured in the same run). It fits
+the **`machines`** tier because the cover *is* the transmitter's appearance for a block the parent
+port owns; nothing else in the mod is left.
 
-The slice starts by re-checking the new pin's catalog, not by writing code:
+The first step of that slice is the same measurement (`cargo horizon-mod hooks appearance`, plus
+`shape`/`light_emission` and a `surface.json` grep). If the family is still absent, the slice is the
+re-check again and the row keeps its symbol. If it is present, the port answers the worn block's
+state for the cable at `pos`, and the in-game assertion is the **screenshot pair**:
 
-```sh
-cargo horizon-mod hooks appearance        # and: hooks shape, hooks light_emission
-```
-
-If `get_appearance`/`block_appearance` is present, `mekanismcovers` returns the worn block's state
-for the cable at `pos`; the in-game assertion is **`--offscreen` + `ctl screenshot`**: a covered
-cable's frame shows the cover's texture (the mod's own `cover` texture at 12,64,8), and after
-`ctl key shift down` + `ctl interact` with an empty cover (the 0.2.2 strip) the same frame shows the
-cable's texture again. A pixel sample of the screenshot is compared between the two frames, so the
-assertion fails if the cover is not drawn (the current package draws the bare cable in both).
-
-`shape`/`dynamic_light` for a foreign block are the same family's second and third gap
-(`blocked(no-foreign-block-shape)`, `blocked(no-foreign-dynamic-light)`); their assertions are
-walk-through refusal and `ctl light` at the cable. Until the pin has the symbols, this slice is a
-re-check, not an implementation — that is the `blocked` rule, not a reason to fake a renderer.
+* `--offscreen` + `ctl screenshot` of the cable at `12,64,8` after phase D's stone cover, showing the
+  cover texture;
+* `ctl key shift down` + `ctl interact` with an empty cover (the 0.2.2 strip), then the same sample
+  showing the cable's own texture;
+* the counterfactual is the **bare cable in both frames** the current 0.2.4 build produces — the pair
+  is only evidence once the two frames differ, asserted by a pixel sample of the cover texture, and
+  the 0.2.4 package is the "before" run that must stay bare.
