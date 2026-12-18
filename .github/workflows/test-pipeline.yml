@@ -671,8 +671,8 @@ jobs:
           # says "(selftest, must fail)", every family inversion
           # "(selftest: must fail)". A leg that exits non-zero elsewhere is
           # retried, never accepted.
-          marker='(selftest, must fail)'
-          [ "$SELFTEST_NAME" = "1" ] || marker='(selftest: must fail)'
+          # ADAPT: this harness prints `FAIL: SELFTEST: ...` at its inverted assertion.
+          marker='FAIL: SELFTEST:'
           ok=0
           for attempt in 1 2 3; do
             env GAME="$E2E_ROOT/exports/$MOD_ID/horizon-client" \
