@@ -485,12 +485,22 @@ jobs:
           key: pinlauncher-${{ env.SDK_PIN }}-v1
           restore-keys: |
             pinlauncher-${{ env.SDK_PIN }}-
+      - name: Pair the parent Mekanism tree beside this port (the cover binds to its cable)
+        shell: bash
+        run: |
+          pair="$RUNNER_TEMP/pair"
+          rm -rf "$pair"; mkdir -p "$pair"
+          git clone --depth 1 https://github.com/AdLf0208/mekanism.git "$pair/mekanism"
+          ln -s "$PWD" "$pair/mekanismcovers"
+          ls -la "$pair"
+          grep -nE '^version|^horizon|^mixins' "$pair/mekanism/horizon-mod.toml" | head -4
+          echo "PAIR_DIR=$pair" >> "$GITHUB_ENV"
       - name: native-build, released launcher (sets calls_refused on SDK calls refusal)
         id: nativebuild
         shell: bash
         run: |
           set +e
-          timeout 2400 "$LAUNCHER" native-build "$PWD" --instance e2e --trust-native-code --json > "$RUNNER_TEMP/native-build.log" 2>&1
+          timeout 2400 "$LAUNCHER" native-build "$PAIR_DIR" --instance e2e --trust-native-code --json > "$RUNNER_TEMP/native-build.log" 2>&1
           code=$?
           tail -n 30 "$RUNNER_TEMP/native-build.log"
           echo "EXIT:$code" | tee -a "$RUNNER_TEMP/native-build.log"
@@ -547,7 +557,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          timeout 2400 "$PWD/.launcher-pinbuilt/horizon-launcher" native-build "$PWD" --instance e2e --trust-native-code --json > "$RUNNER_TEMP/native-build-pinbuilt.log" 2>&1
+          timeout 2400 "$PWD/.launcher-pinbuilt/horizon-launcher" native-build "$PAIR_DIR" --instance e2e --trust-native-code --json > "$RUNNER_TEMP/native-build-pinbuilt.log" 2>&1
           code=$?
           tail -n 30 "$RUNNER_TEMP/native-build-pinbuilt.log"
           echo "EXIT:$code" | tee -a "$RUNNER_TEMP/native-build-pinbuilt.log"
