@@ -491,7 +491,8 @@ jobs:
           pair="$RUNNER_TEMP/pair"
           rm -rf "$pair"; mkdir -p "$pair"
           git clone --depth 1 https://github.com/AdLf0208/mekanism.git "$pair/mekanism"
-          ln -s "$PWD" "$pair/mekanismcovers"
+          mkdir -p "$pair/mekanismcovers"
+          rsync -a --exclude=target --exclude=.horizon --exclude="*.hmod" "$PWD/" "$pair/mekanismcovers/"
           ls -la "$pair"
           grep -nE '^version|^horizon|^mixins' "$pair/mekanism/horizon-mod.toml" | head -4
           echo "PAIR_DIR=$pair" >> "$GITHUB_ENV"
