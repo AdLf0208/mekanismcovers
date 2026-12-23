@@ -223,6 +223,15 @@ jobs:
           [ $code -eq 0 ] || exit $code
           hmod="target/horizon-mod/$MOD_ID.hmod"
           test -f "$hmod" || { echo "::error::package build produced no $hmod"; ls *.hmod target/horizon-mod/*.hmod 2>/dev/null; exit 1; }
+          # The builder writes its staged probe Cargo.lock back into the project
+          # (cargo-horizon-mod dev.rs: "Write generated/updated Cargo.lock back to the project")
+          # and the packer then includes it. R10 accepts a Cargo.lock only when it is the
+          # previous release's, and this SDK-only package (one path dependency) needs none:
+          # strip it from the archive. Packaging fix only - every other entry is untouched.
+          if unzip -l "$hmod" | grep -qE ' Cargo\.lock$'; then
+            zip -q -d "$hmod" Cargo.lock
+            echo "stripped the builder's probe Cargo.lock from $hmod"
+          fi
           sha1=$(sha256sum "$hmod" | cut -d' ' -f1)
           cp -a "$hmod" "$RUNNER_TEMP/package-1.hmod"
           timeout 1200 env -u HORIZON_SDK_BASE cargo horizon-mod build > "$RUNNER_TEMP/package-2.log" 2>&1
@@ -230,6 +239,10 @@ jobs:
           tail -n 15 "$RUNNER_TEMP/package-2.log"
           echo "EXIT:$code" | tee -a "$RUNNER_TEMP/package-2.log"
           [ $code -eq 0 ] || exit $code
+          if unzip -l "$hmod" | grep -qE ' Cargo\.lock$'; then
+            zip -q -d "$hmod" Cargo.lock
+            echo "stripped the builder's probe Cargo.lock from $hmod (second build)"
+          fi
           sha2=$(sha256sum "$hmod" | cut -d' ' -f1)
           cmp -s "$RUNNER_TEMP/package-1.hmod" "$hmod"
           cmp_code=$?
