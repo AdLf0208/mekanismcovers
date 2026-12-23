@@ -45,7 +45,7 @@ CONTROL=${CONTROL:-1}
 KEEP=${KEEP:-0}
 
 CLONE=${CLONE:-$(cd "$(dirname "$0")/../../.." && pwd)}
-PORT=${PORT:-$CLONE}
+PORT=$CLONE/ports/mekanismcovers
 # /tmp is a small tmpfs on this box: the harness may point E2E_TMP at a disk-backed root.
 # The game runs from the per-run scratch root, so its `saves/`, options.txt and caches stay there:
 # a leg starts a fresh world, and no Mojang file lands in the campaign tree.
@@ -351,8 +351,11 @@ expect_cover $C_X $C_Y $C_Z minecraft:glass "the replace"
 cover_after=$(await_total $COVER "$cover_before")
 if [ "$SELFTEST" = 1 ]; then
     # Counterfactual: the run claims the replaced cover did NOT drop, so this must fail.
+    # The pipeline reads this failure as its inversion by the marker it carries (the
+    # template's generic `(selftest, must fail)`); the fail below it, for a run that did
+    # not fail here, carries no marker.
     [ "$cover_after" = $((cover_before - 1)) ] \
-        || fail "SELFTEST: expected the replace to drop nothing ($cover_before -> $cover_after)"
+        || fail "SELFTEST: expected the replace to drop nothing ($cover_before -> $cover_after) (selftest, must fail)"
     say "SELFTEST: claiming the replaced cover did not drop"
     fail "SELFTEST: the replace both consumed the held cover and dropped one"
 fi
@@ -491,8 +494,9 @@ esac
 expect_no_result "fill empty cover + filled shulker box"
 if [ "$SELFTEST" = refusal ]; then
     # Counterfactual: claim the filled shulker box DID fill the cover, so this leg must fail.
+    # A family inversion carries the template's `(selftest: must fail)` marker.
     [ "$(slot_item $RESULT)" = "$COVER" ] \
-        || fail "SELFTEST: expected the filled shulker box to fill a cover, and the recipe refused it"
+        || fail "SELFTEST: expected the filled shulker box to fill a cover, and the recipe refused it (selftest: must fail)"
     say "SELFTEST: claiming the filled shulker box filled a cover"
 fi
 ctl click-slot $RESULT >/dev/null; ctl wait 2 >/dev/null
@@ -593,8 +597,10 @@ ctl interact $T_X $C_Y $T_Z >/dev/null || say "  interact answered $?"
 ctl wait 5 >/dev/null
 ctl key shift up >/dev/null; ctl wait 3 >/dev/null
 if [ "$SELFTEST" = named ]; then
-    # Counterfactual: claim the named cover DID cover the cable, so this leg must fail.
-    expect_cover $T_X $C_Y $T_Z minecraft:stone "SELFTEST: the named cover"
+    # Counterfactual: claim the named cover DID cover the cable, so this leg must fail. A
+    # family inversion carries the template's `(selftest: must fail)` marker in the label
+    # expect_cover prints when it fails.
+    expect_cover $T_X $C_Y $T_Z minecraft:stone "SELFTEST: the named cover (selftest: must fail)"
     say "SELFTEST: claiming the named cover covered the cable"
     fail "SELFTEST: the named cover covered the cable"
 fi
