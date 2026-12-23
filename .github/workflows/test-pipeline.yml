@@ -490,12 +490,31 @@ jobs:
           key: pinlauncher-${{ env.SDK_PIN }}-v1
           restore-keys: |
             pinlauncher-${{ env.SDK_PIN }}-
+      - name: Pair the parent Mekanism tree beside this port (the cover binds to its cable)
+        shell: bash
+        run: |
+          pair="$RUNNER_TEMP/pair"
+          rm -rf "$pair"; mkdir -p "$pair/mekanism"
+          # The parent is embedded in this test branch at .pair/mekanism.tar.gz (the campaign
+          # pin's tree: the port needs a parent built for the same SDK the game is). The
+          # published mekanism repo still names an older pin, whose capability signatures
+          # native-build would leave out as unfit. A tarball, not a tree: cargo horizon-mod
+          # refuses a nested Cargo.toml under the package root ("unexpected package path").
+          tar -xzf "$PWD/.pair/mekanism.tar.gz" -C "$pair/mekanism"
+          mkdir -p "$pair/mekanismcovers"
+          rsync -a --exclude=target --exclude=.horizon --exclude='*.hmod' --exclude='.pair' "$PWD/" "$pair/mekanismcovers/"
+          pin=$(python3 -c "import tomllib;print(tomllib.load(open('horizon-mod.toml','rb'))['native']['horizon'])")
+          parent=$(python3 -c "import tomllib;print(tomllib.load(open('$pair/mekanism/horizon-mod.toml','rb'))['native']['horizon'])")
+          [ "$parent" = "$pin" ] || { echo "::error::parent pins $parent, this slice pins $pin"; exit 1; }
+          ls -la "$pair"
+          grep -nE '^version|^horizon|^mixins' "$pair/mekanism/horizon-mod.toml" | head -4
+          echo "PAIR_DIR=$pair" >> "$GITHUB_ENV"
       - name: native-build, released launcher (sets calls_refused on SDK calls refusal)
         id: nativebuild
         shell: bash
         run: |
           set +e
-          timeout 2400 "$LAUNCHER" native-build "$PWD" --instance e2e --trust-native-code --json > "$RUNNER_TEMP/native-build.log" 2>&1
+          timeout 2400 "$LAUNCHER" native-build "$PAIR_DIR" --instance e2e --trust-native-code --json > "$RUNNER_TEMP/native-build.log" 2>&1
           code=$?
           tail -n 30 "$RUNNER_TEMP/native-build.log"
           echo "EXIT:$code" | tee -a "$RUNNER_TEMP/native-build.log"
@@ -552,7 +571,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          timeout 2400 "$PWD/.launcher-pinbuilt/horizon-launcher" native-build "$PWD" --instance e2e --trust-native-code --json > "$RUNNER_TEMP/native-build-pinbuilt.log" 2>&1
+          timeout 2400 "$PWD/.launcher-pinbuilt/horizon-launcher" native-build "$PAIR_DIR" --instance e2e --trust-native-code --json > "$RUNNER_TEMP/native-build-pinbuilt.log" 2>&1
           code=$?
           tail -n 30 "$RUNNER_TEMP/native-build-pinbuilt.log"
           echo "EXIT:$code" | tee -a "$RUNNER_TEMP/native-build-pinbuilt.log"
