@@ -7,7 +7,9 @@
 # not a transmitter), and the two stack-carrying refusals: the fill's (a filled shulker box, a
 # named block, a cover carrying components of its own) and the click's (a filled cover carrying
 # components of its own, which the transmitter's block id cannot keep) — no result, nothing
-# consumed.
+# consumed. Phase O repeats the full attach / persistence / break-drop cycle on every higher
+# universal-cable tier the parent port ships (advanced, elite, ultimate), so the cover is proved
+# on the whole transmitter family the parent has, not only the basic cable.
 #
 # The package needs its parent compiled into the same game: a cover is worn by
 # `mekanism:basic_universal_cable`, whose block entity is declared by the `mekanism` port's code.
@@ -43,7 +45,7 @@ CONTROL=${CONTROL:-1}
 KEEP=${KEEP:-0}
 
 CLONE=${CLONE:-$(cd "$(dirname "$0")/../../.." && pwd)}
-PORT=$CLONE/ports/mekanismcovers
+PORT=${PORT:-$CLONE}
 # /tmp is a small tmpfs on this box: the harness may point E2E_TMP at a disk-backed root.
 # The game runs from the per-run scratch root, so its `saves/`, options.txt and caches stay there:
 # a leg starts a fresh world, and no Mojang file lands in the campaign tree.
@@ -197,7 +199,7 @@ open_table() {
 
 place_one() { # place_one ITEM SLOT
     local from; from=$(slot_where "$1")
-    [ -n "$from" ] || fail "no $1 in the inventory while crafting"
+    [ -n "$from" ] || fail "no $1 in the inventory while crafting: $(menu_slots)"
     ctl click-slot "$from" >/dev/null; ctl wait 1 >/dev/null
     ctl click-slot "$2" right >/dev/null; ctl wait 1 >/dev/null
     ctl click-slot "$from" >/dev/null; ctl wait 2 >/dev/null
@@ -314,6 +316,22 @@ expect_cover $C_X $C_Y $C_Z minecraft:stone "after the click"
 [ "$(count $COVER)" = 0 ] || fail "the held cover was not consumed, $(count $COVER) left"
 ctl wait 40 >/dev/null
 expect_cover $C_X $C_Y $C_Z minecraft:stone "40 ticks later (the cable's own tick keeps the key)"
+
+# One frame of the covered cable for the read-open check: the cover is in the transmitter's saved
+# data, and the pinned surface has no appearance hook, so the picture must show the cable's own
+# model with no cover drawn. Best effort by design: a missing frame is reported as headless
+# evidence, never turned into a silent visual claim, and never fails the behavioural leg.
+if [ "$SELFTEST" = 0 ]; then
+    SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+    mkdir -p "$SHOT_DIR"
+    ctl look-at-block $C_X $C_Y $C_Z >/dev/null 2>&1 || say "  look-at-block answered $?"
+    ctl wait 5 >/dev/null
+    if ctl screenshot "$SHOT_DIR/appearance-blocked.png" >/dev/null 2>&1 && [ -s "$SHOT_DIR/appearance-blocked.png" ]; then
+        say "  frame written: $SHOT_DIR/appearance-blocked.png (the cable wears minecraft:stone in its saved data; the frame is read-open by the agent)"
+    else
+        say "  no frame: ctl screenshot did not write $SHOT_DIR/appearance-blocked.png"
+    fi
+fi
 
 say "== E. a second cover replaces the first, which drops =="
 open_table
@@ -535,7 +553,11 @@ ctl select 1 >/dev/null; ctl wait 2 >/dev/null
 ctl command "execute in minecraft:the_end run tp @s $((T_X)).5 $C_Y $((T_Z + 1)).5" >/dev/null
 ctl wait 3 >/dev/null
 ctl key shift down >/dev/null; ctl wait 3 >/dev/null
-ctl interact $T_X $C_Y $T_Z >/dev/null || say "  interact answered $?"
+# The down face is the arena's solid stone floor, so the shulker box cannot be placed:
+# the assertion below then reads the covers path (nothing consumed), not vanilla placement.
+# (Hosted run 49782925001, 2026-12-16: with the default face the box was placed and left the
+# inventory even though no cover was written.)
+ctl interact $T_X $C_Y $T_Z down >/dev/null || say "  interact answered $?"
 ctl wait 5 >/dev/null
 ctl key shift up >/dev/null; ctl wait 3 >/dev/null
 expect_no_cover $T_X $C_Y $T_Z "after the shulker click"
@@ -582,7 +604,58 @@ expect_no_cover $T_X $C_Y $T_Z "after the named cover click"
 say "  the named cover is refused and stays in hand, while phase D's plain cover wrote minecraft:stone"
 ctl command "clear @s" >/dev/null
 
-say "PASS: covers, both recipes, attach, replace, strip, the break drop, the attach refusals, the fill refusals and the named-cover refusal"
+say "== O. the cover rides every universal-cable tier the parent ships =="
+# The parent port registers four universal cable tiers (basic, advanced, elite, ultimate), each
+# with its own block entity type and the same ticking part. Upstream covers any transmitter, and
+# `runtime::is_transmitter` reads the `_cable` family by name, so the three higher tiers must
+# answer the same attach / 40-tick persistence / break-drop cycle as the basic cable of D and I.
+# Each tier gets its own arena position (the z=12 row), its own read-back and its own pickaxe
+# break, so a tier that silently stopped working fails by name.
+open_table
+ctl command "clear @s" >/dev/null
+ctl give $EMPTY 3 >/dev/null
+ctl give minecraft:stone 3 >/dev/null
+ctl wait 3 >/dev/null
+# The result goes to hotbar 8, not 0: `give` fills hotbar 0 first, and taking the
+# result onto a slot that still holds empty covers swaps the two stacks onto the
+# cursor (the first hosted run of this phase failed exactly there, phase O).
+for _ in 1 2 3; do
+    place_one $EMPTY 100
+    place_one minecraft:stone 101
+    take_result 8
+    ctl wait 2 >/dev/null
+done
+close_table
+ctl wait 2 >/dev/null
+[ "$(count $COVER)" = 3 ] || fail "expected 3 filled covers for the tier row, got $(count $COVER)"
+tier_i=0
+for tier in advanced elite ultimate; do
+    id="mekanism:${tier}_universal_cable"
+    x=$((8 + 4 * tier_i)); z=12; tier_i=$((tier_i + 1))
+    ctl command "execute in minecraft:the_end run setblock $x $C_Y $z $id" >/dev/null
+    ctl wait 5 >/dev/null
+    [ "$(ctl block $x $C_Y $z | jq -r '.block')" = "$id" ] || fail "the parent's $id did not place"
+    expect_no_cover $x $C_Y $z "before the $id click"
+    select_item $COVER
+    covers_before=$(total $COVER)
+    use_block $x $C_Y $z "the $id click"
+    expect_cover $x $C_Y $z minecraft:stone "on $id"
+    ctl wait 40 >/dev/null
+    expect_cover $x $C_Y $z minecraft:stone "on $id, 40 ticks later (its own tick keeps the key)"
+    [ "$(total $COVER)" = $((covers_before - 1)) ] \
+        || fail "the held cover was not consumed on $id ($covers_before -> $(total $COVER))"
+    ctl give minecraft:diamond_pickaxe 1 >/dev/null
+    ctl wait 3 >/dev/null
+    select_item minecraft:diamond_pickaxe
+    ctl break $x $C_Y $z >/dev/null || say "  break answered $?"
+    ctl wait 10 >/dev/null
+    [ "$(ctl block $x $C_Y $z | jq -r '.block')" = "minecraft:air" ] || fail "$id did not break"
+    [ "$(await_total $COVER $covers_before)" = "$covers_before" ] \
+        || fail "the broken $id did not drop its cover"
+    say "  $id: attach, 40-tick persistence and the break drop are green"
+done
+
+say "PASS: covers, both recipes, attach, replace, strip, the break drop, the attach refusals, the fill refusals, the named-cover refusal and every cable tier"
 stop_game
 
 # ================================================================ control

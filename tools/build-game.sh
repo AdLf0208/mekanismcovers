@@ -2,7 +2,7 @@
 # Build one game that carries both this package and its parent (`mekanism`), and print the
 # exports `tools/e2e.sh` reads.
 #
-# Why this exists: `ports/tools/launcher-game.sh build <mod>` builds **one** package (it passes a
+# Why this exists: `ports/tools/gh-slice.sh prepare (hosted) <mod>` builds **one** package (it passes a
 # single port folder to `horizon-launcher native-build`, whose contract is "a mod folder, or a
 # folder of them"). A cover is worn by a transmitter, and the transmitter's block entity is
 # declared by the parent port's code, so the leg needs both packages compiled into the same game;
@@ -25,9 +25,9 @@ PORT=$CAMPAIGN/ports/mekanismcovers
 PARENT=$CAMPAIGN/ports/mekanism
 TOOLS=$CAMPAIGN/ports/tools
 ROOT=$CAMPAIGN/ports
-LAUNCHER_DIR=$ROOT/_shared/bin/launcher-0.2.92
-SDK_PIN=11cd4438f756aa5ed1fb90802dfde0cf7a9e38be
-MIXINS_PIN=e59da9094f0c2fdda6c627fe9eff22dec6a906f0
+LAUNCHER_DIR=$ROOT/_shared/bin/launcher-0.2.114
+SDK_PIN=c666da0ce8ba97d5542e9d321d40f9df10455e29
+MIXINS_PIN=4b21053b491513f3991272cca1898e39889de06c
 PIN=${SDK_PIN:0:7}
 E2E_ROOT=${HORIZON_E2E_ROOT:-$HOME/.cache/horizon-e2e}
 DATA=$E2E_ROOT/root/data
@@ -107,7 +107,7 @@ print_env() { # tag
     # launcher reuses the base's prepared 26.3 resources); look there before giving up.
     local control_res=$VERSIONS/$tag/.local/horizon-client/$RES_VERSION
     if [ ! -d "$control_res" ]; then
-        for control_res in "$VERSIONS/nightly-2026-12-06-$PIN/.local/horizon-client/$RES_VERSION" \
+        for control_res in "$VERSIONS/nightly-2026-12-20-$PIN/.local/horizon-client/$RES_VERSION" \
                            "/home/adlf/Desktop/horizon/.local/horizon-client/$RES_VERSION"; do
             [ -d "$control_res" ] && break
         done

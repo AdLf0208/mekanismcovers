@@ -1,7 +1,7 @@
 # Mekanism Covers for Horizon
 
 A port of **Mekanism Covers** 1.3-BETA+1.21 (MPL-2.0) to Horizon 26.3, as one flat SDK package
-(`api = "0.2"`, `mekanismcovers.hmod`, version **0.2.5**): content and code in the same file. It
+(`api = "0.2"`, `mekanismcovers.hmod`, version **0.2.7**): content and code in the same file. It
 **requires Mekanism** (`[dependencies] mekanism = ">=0.2.2"` in `horizon-mod.toml`), because the
 cover is worn by a Mekanism transmitter and its state lives in that transmitter's own saved data.
 
@@ -17,7 +17,7 @@ transmitter drops the cover beside its own loot.
 ## Shape
 
 ```text
-horizon-mod.toml   the only manifest: id, version 0.2.5, api 0.2, [dependencies] mekanism, [native] pins
+horizon-mod.toml   the only manifest: id, version 0.2.7, api 0.2, [dependencies] mekanism, [native] pins
 Cargo.toml         the crate, depending on the pinned SDK (fetched into .horizon/sdk)
 src/lib.rs         the one impl mod_api::Hooks + the two item Parts
 src/runtime.rs     the rules (which blocks a cover may sit on, attach/replace, the special recipe)
@@ -35,36 +35,32 @@ notes.md, FINDINGS.md, VALIDATION.md
 The **appearance** half — the cover drawn over the transmitter, the full-block collision shape, the
 cover's light and `getAppearance` for other mods — is `blocked(block_appearance)`: the pinned API
 has no per-position appearance, shape or light override for a block another package declares.
-Re-measured on 2026-12-10 at pin `11cd443` (819 hooks; the SDK's `surface.json` has no
+Re-measured on 2026-12-23 at pin `c666da0` (938 hooks; the SDK's `surface.json` has no
 `get_appearance`, `block_appearance`, `visual_state`, `block_model` or `model_override`; the nearest
 render hooks are state-global or draw only the mod's own objects). `notes.md` lists each missing symbol and the
 parent-surface check that found it, and
-`ports/_shared/evidence/mekanismcovers/repin-11cd443/pin-recheck-11cd443.log` keeps the transcript.
+`ports/_shared/evidence/mekanismcovers/recheck-2026-12-23-c666da0/surface-measure.log` keeps the transcript.
 
 ## Commands
 
-Everything runs through the campaign's slot registry, from the campaign root:
+The whole slice pipeline runs GitHub-hosted (Tier G primary) from the campaign root; the released
+`build-slot.sh`/`remote-slot.sh` are exit-77 refusal stubs since the 2026-12-15 removal:
 
 ```sh
-# unit tests, lints
-ports/tools/build-slot.sh run --job W1-mekanismcovers --port ports/mekanismcovers --step test -- \
-    env CARGO_INCREMENTAL=0 cargo test --offline
-ports/tools/build-slot.sh run --job W1-mekanismcovers --port ports/mekanismcovers --step lint -- \
-    env CARGO_INCREMENTAL=0 cargo clippy --offline --all-targets -- -D warnings
+ports/tools/gh-slice.sh prepare mekanismcovers       # test branch + adapted workflow, pushed
+ports/tools/gh-slice.sh dispatch mekanismcovers      # prints RUN_ID
+ports/tools/gh-slice.sh watch-bg mekanismcovers <run-id>   # one detached watcher
+ports/tools/gh-slice.sh await mekanismcovers <run-id>      # blocks on the local status file
+ports/tools/gh-slice.sh mirror mekanismcovers <run-id>     # text logs into the evidence tree
 
-# the package
-BUILD_LOCAL=1 ports/tools/build-slot.sh run --job W1-mekanismcovers --port ports/mekanismcovers \
-    --step build -- bash -c 'cd ports/mekanismcovers && rm -f Cargo.lock && CARGO_INCREMENTAL=0 cargo horizon-mod build'
-cargo horizon-mod check mekanismcovers.hmod        # from the port
-cargo horizon-mod fits mekanismcovers.hmod --build 0b14f8a
+# the package (the delivered file in the port root)
+cd ports/mekanismcovers && rm -f Cargo.lock && cargo horizon-mod build
+cargo horizon-mod check mekanismcovers.hmod
+cargo horizon-mod fits mekanismcovers.hmod --build c666da0
 
-# the in-game leg: one game carrying this package AND its parent (the cable's block entity is the
-# parent's code, and --dev-mod loads content only)
-BUILD_LOCAL=1 ports/tools/build-slot.sh run --job W1-mekanismcovers --port ports/mekanismcovers \
-    --step build -- bash ports/mekanismcovers/tools/build-game.sh
-eval "$(ports/mekanismcovers/tools/build-game.sh --env)"
-BUILD_LOCAL=1 ports/tools/build-slot.sh run --job W1-mekanismcovers --port ports/mekanismcovers \
-    --step e2e -- bash ports/mekanismcovers/tools/e2e.sh        # SELFTEST=1 / NEGATIVE=1 flip it
+# the in-game leg needs one game carrying this package AND its parent (the cable's block entity is
+# the parent's code, and --dev-mod loads content only): tools/build-game.sh stages and builds the
+# pair for a licensed local fallback leg; hosted, the workflow builds the pair itself.
 ```
 
 ## Licence
